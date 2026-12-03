@@ -39,6 +39,8 @@ dialog::backdrop{background:#14211d72}.card-head{display:flex;align-items:center
 </main>
 <script src="retro-scenes.js"></script>
 <script src="retro-guides.js"></script>
+<script src="drive-landscapes.js"></script>
+<script src="drive-vehicles.js"></script>
 <script>
 const worlds=[
  {name:'牛車',place:'鄉間小路',copy:'沿著田埂慢慢走，看風吹過稻田。',sky:'#80c8cb',hills:['#609b83','#3d7860'],ground:['#8da94d','#739444','#b0bd58'],road:['#a17b51','#c69b66'],speed:0.32,
@@ -60,6 +62,10 @@ const atlas=typeof Image==='function'?new Image():null;
 if(atlas&&typeof retroSceneData==='string')atlas.src=retroSceneData;
 const guideAtlas=typeof Image==='function'?new Image():null;
 if(guideAtlas&&typeof retroGuideData==='string')guideAtlas.src=retroGuideData;
+const landscape=typeof Image==='function'?new Image():null;
+const vehicleAtlas=typeof Image==='function'?new Image():null;
+if(landscape&&typeof driveLandscapeData==='string')landscape.src=driveLandscapeData;
+if(vehicleAtlas&&typeof driveVehicleData==='string')vehicleAtlas.src=driveVehicleData;
 const previewLabels=[
  [[.17,.57],[.16,.21],[.78,.78],[.88,.49]],
  [[.31,.40],[.73,.17],[.90,.54],[.51,.75]],
@@ -288,7 +294,8 @@ function stopArt(n,t){
 }
 function render(t){
  const world=worlds[index], urban=index%2===1;
- const horizon=Math.round(H*.34);
+ const fullLandscape=driving&&landscape?.naturalWidth>0;
+ const horizon=Math.round(H*(fullLandscape?.40:.34));
  const illustrated=atlas?.naturalWidth>0;
  if(illustrated&&!driving){
   drawAtlas(0,H);
@@ -300,9 +307,16 @@ function render(t){
   });
   return;
  }
- const roadWidth=Math.min(W*.55,H*.90);
+ const roadWidth=fullLandscape?W*[.49,.62,.54,.57][index]:Math.min(W*.55,H*.90);
  const center=p=>W/2-steering*roadWidth*(1-p)*.32;
  const spread=p=>3+roadWidth*p*.76;
+ if(fullLandscape){
+  const tw=landscape.naturalWidth/2,th=landscape.naturalHeight/2;
+  const zoom=1.025+Math.sin(distance*.23)*.015;
+  const dx=-(W*zoom-W)/2-steering*W*.003;
+  const dy=-(H*zoom-H)*.40;
+  ctx.drawImage(landscape,index%2*tw,Math.floor(index/2)*th,tw,th,dx,dy,W*zoom,H*zoom);
+ }else{
  rect(0,0,W,H,world.sky);
  const bands=[['#9cd5c8','#b8dfc5'],['#efb991','#f5c69c'],['#efce8c','#f2da9b'],['#a49bc1','#c0a6c3']][index];
  rect(0,horizon*.27,W,horizon*.73,bands[0]);
@@ -397,6 +411,7 @@ function render(t){
   if(urban)building(x-7,y,7+p*20,5+p*(24+noise(i)*H*.24),index===3,i);
   else tree(x,y,.23+p*.92,index===2);
  }
+ }
  if(index===1||index===3){
   const traffic=[];
   for(let i=0;i<8;i++){
@@ -408,7 +423,17 @@ function render(t){
   });
  }
  const vehicleScale=Math.min(1.65,W/162,H/138);
- car(W/2+steering*roadWidth*.43,H*.94+(velocity&&Math.floor(t*14)%2?1:0),vehicleScale,index,['#b48550','#d88051','#b39d58','#e9d7be'][index]);
+ const playerX=W/2+steering*roadWidth*.43;
+ const playerY=H*.96+(velocity&&Math.floor(t*14)%2?1:0);
+ if(vehicleAtlas?.naturalWidth>0){
+  const tile=vehicleAtlas.naturalWidth/2;
+  const size=Math.round(Math.min(W*.31,H*[.32,.35,.29,.28][index]));
+  rect(playerX-size*.32,playerY-size*.065,size*.64,size*.05,'#21192475');
+  ctx.drawImage(vehicleAtlas,index%2*tile,Math.floor(index/2)*tile,tile,tile,
+   Math.round(playerX-size/2),Math.round(playerY-size),size,size);
+ }else{
+  car(playerX,playerY,vehicleScale,index,['#b48550','#d88051','#b39d58','#e9d7be'][index]);
+ }
  const landmarks=roadsideStops.flatMap(({side,depth},n)=>[0,.58].map(offset=>{
   const z=(depth+offset+distance*.026)%1.16;
   const p=z*z;
