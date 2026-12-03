@@ -105,6 +105,18 @@ function building(x,y,w,h,style,seed){
  for(let r=7;r<h-4;r+=8)for(let c=4;c<w-3;c+=7)
  rect(x+c,y-h+r,3,3,noise(seed+r+c)>.66?'#ffd28c':style?'#646589':'#967682');
 }
+function person(x,y,s,shirt,hat,step=0,walking=false){
+ sprite(x,y,s,()=>{
+  rect(-5,-18,10,7,'#2b2536');rect(-4,-17,8,5,'#d49a70');
+  rect(-5,-20,10,4,hat);rect(-7,-17,14,2,hat);
+  rect(-5,-11,10,9,shirt);rect(-3,-10,2,6,'#ffffff35');
+  rect(-7,-10,2,6,shirt);rect(5,-10,2,6,shirt);
+  if(walking){
+   rect(-4-step,-3,3,6,'#343749');rect(1+step,-3,3,6,'#343749');
+   rect(-5-step,2,4,2,'#292839');rect(1+step,2,4,2,'#292839');
+  }
+ });
+}
 function car(x,y,s,kind,tone){
  sprite(x,y,s,()=>{
  rect(-16,-3,32,4,'#303437');
@@ -113,12 +125,14 @@ function car(x,y,s,kind,tone){
   rect(-7,-44,3,4,'#e5ceac');rect(4,-44,3,4,'#e5ceac');
   rect(-2,-29,4,14,'#564234');rect(-11,-20,22,14,'#b1814d');
   for(let i=0;i<3;i++)rect(-10,-18+i*4,20,2,'#ddb16b');
+  person(2,-14,.8,'#617f8c','#d9af69');
   rect(-15,-15,4,12,colors.ink);rect(11,-15,4,12,colors.ink);
   rect(-9,-7,18,5,'#6d4c39');return;
  }
  if(kind===1){
-  rect(-3,-12,6,13,colors.ink);rect(-6,-23,12,15,tone);rect(-4,-31,8,10,'#3e4a5d');
-  rect(-4,-38,8,9,'#dfae71');rect(-3,-37,6,3,'#ffdc98');rect(-9,-25,18,2,colors.ink);
+  rect(-3,-12,6,13,colors.ink);rect(-6,-23,12,15,tone);
+  person(0,-22,1,'#5697a8','#eed098');
+  rect(-10,-27,20,2,colors.ink);rect(-12,-29,3,2,'#9fb1ba');rect(9,-29,3,2,'#9fb1ba');
   rect(-5,-11,10,3,'#ff9b76');return;
  }
  rect(-14,-13,5,13,colors.ink);rect(9,-13,5,13,colors.ink);
@@ -126,7 +140,7 @@ function car(x,y,s,kind,tone){
  rect(-8,-28,16,9,'#43546a');rect(-7,-28,14,2,'#93abb2');
  rect(-13,-14,26,7,tone);rect(-13,-13,7,3,'#ff8c79');rect(6,-13,7,3,'#ff8c79');
  rect(-12,-7,24,2,'#3d4548');
- if(kind===2){rect(-10,-32,20,3,'#deba76');rect(-4,-16,8,8,colors.ink);rect(-2,-14,4,4,'#726859')}
+ if(kind===2){rect(-10,-32,20,3,'#deba76');person(-3,-20,.65,'#5b847b','#e5bf79');rect(-4,-16,8,8,colors.ink);rect(-2,-14,4,4,'#726859')}
  else rect(-4,-11,8,3,colors.white);
  });
 }
@@ -158,8 +172,7 @@ function stopArt(n,t){
    ['#f46c60','#ffd36e','#85dd9a'].forEach((c,i)=>rect(-2,-34+i*6,4,4,Math.floor(t)%3===i?c:'#66646e'));
   }else{
    const walk=n===2?step*2:0;
-   rect(-3,-28,6,6,'#e3ad80');rect(-5,-22,10,12,n===2?'#e0a56e':'#80a3a4');
-   rect(-4-walk,-10,3,10,ink);rect(1+walk,-10,3,10,ink);
+   person(0,-3,1.23,n===2?'#f0a866':'#80a3a4',n===2?'#57405a':'#d5dec4',walk,true);
    if(n===3){rect(1,-23-step,12,12,'#c4654b');rect(1,-23-step,12,3,'#f1a476')}
   }
  }else if(index===2){
@@ -303,22 +316,26 @@ function render(t){
  }
  const vehicleScale=Math.min(1.65,W/162,H/138);
  car(W/2+steering*roadWidth*.43,H*.94+(velocity&&Math.floor(t*14)%2?1:0),vehicleScale,index,['#b48550','#d88051','#b39d58','#e9d7be'][index]);
- const landmarks=roadsideStops.map(({side,depth},n)=>{
-  const z=(depth+distance*.026)%1.16;
-  return {side,n,z,p:z*z};
- }).sort((a,b)=>a.p-b.p);
- landmarks.forEach(({side,n,z,p})=>{
-  const scale=Math.min(H/220,W/195)*(.13+p*1.2);
-  const shoulder=spread(p)+Math.min(W*.09,22)*p+7;
-  const x=center(p)+side*shoulder;
+ const landmarks=roadsideStops.flatMap(({side,depth},n)=>[0,.58].map(offset=>{
+  const z=(depth+offset+distance*.026)%1.16;
+  const p=z*z;
+  const x=center(p)+side*(spread(p)+Math.min(W*.085,21)*p+6);
   const y=horizon+(H-horizon)*p;
+  return {n,z,p,x,y};
+ })).filter(({x,y})=>y<H+6&&x>5&&x<W-5).sort((a,b)=>a.p-b.p);
+ const tagged=new Map();
+ for(const item of landmarks){
+  if(item.z>=.37&&item.y<H*.90)tagged.set(item.n,item);
+ }
+ tagButtons.forEach((button,n)=>button.hidden=!tagged.has(n));
+ landmarks.forEach(item=>{
+  const {n,p,x,y}=item;
+  const scale=Math.min(H/188,W/170)*(.27+p*1.17);
   const tag=tagButtons[n];
-  const visible=y<H+6&&x>0&&x<W;
-  tag.hidden=!visible||z<.42;
-  if(!visible)return;
   const height=[[26,13,23,35],[24,38,31,31],[47,25,27,34],[43,23,35,21]][index][n];
   rect(x-12*scale,y-2*scale,24*scale,3*scale,'#352b2960');
   sprite(x,y,scale,()=>stopArt(n,t));
+  if(tagged.get(n)!==item)return;
   const edge=Math.min(W*.24,tag.offsetWidth/2*W/canvas.clientWidth+5)||W*.13;
   tag.style.left=Math.max(edge,Math.min(W-edge,x))/W*100+'%';
   tag.style.top=Math.max(16,y-(height+4)*scale)/H*100+'%';
