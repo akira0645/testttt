@@ -37,6 +37,7 @@ dialog::backdrop{background:#14211d72}.card-head{display:flex;align-items:center
 <button class="primary" id="choose">選擇這台</button>
 </footer>
 </main>
+<script src="retro-scenes.js"></script>
 <script>
 const worlds=[
  {name:'牛車',place:'鄉間小路',copy:'沿著田埂慢慢走，看風吹過稻田。',sky:'#80c8cb',hills:['#609b83','#3d7860'],ground:['#8da94d','#739444','#b0bd58'],road:['#a17b51','#c69b66'],speed:0.32,
@@ -54,6 +55,20 @@ const byId=id=>document.getElementById(id);
 const guide=byId('guide');
 const arrows=[...document.querySelectorAll('.arrow')];
 const tagButtons=[];
+const atlas=typeof Image==='function'?new Image():null;
+if(atlas&&typeof retroSceneData==='string')atlas.src=retroSceneData;
+const previewLabels=[
+ [[.17,.57],[.16,.21],[.78,.78],[.88,.49]],
+ [[.31,.40],[.73,.17],[.90,.54],[.51,.75]],
+ [[.33,.33],[.13,.65],[.70,.42],[.89,.62]],
+ [[.74,.27],[.21,.30],[.88,.25],[.88,.61]]
+];
+function drawAtlas(y,height,sourceFraction=1){
+ const width=atlas.naturalWidth/2;
+ const tileHeight=atlas.naturalHeight/2;
+ ctx.drawImage(atlas,(index%2)*width,Math.floor(index/2)*tileHeight,
+  width,tileHeight*sourceFraction,0,y,W,height);
+}
 const roadsideStops=[
  {side:-1,depth:.58},{side:1,depth:.55},
  {side:-1,depth:.86},{side:1,depth:.83}
@@ -250,6 +265,17 @@ function stopArt(n,t){
 function render(t){
  const world=worlds[index], urban=index%2===1;
  const horizon=Math.round(H*.34);
+ const illustrated=atlas?.naturalWidth>0;
+ if(illustrated&&!driving){
+  drawAtlas(0,H);
+  previewLabels[index].forEach(([x,y],n)=>{
+   const tag=tagButtons[n];
+   tag.hidden=false;
+   tag.style.left=x*100+'%';
+   tag.style.top=y*100+'%';
+  });
+  return;
+ }
  const roadWidth=Math.min(W*.55,H*.90);
  const center=p=>W/2-steering*roadWidth*(1-p)*.32;
  const spread=p=>3+roadWidth*p*.76;
@@ -266,7 +292,10 @@ function render(t){
   points.push([W,horizon+4]);poly(points,color);
  });
  rect(0,horizon,W,H-horizon,world.ground[0]);
- if(urban){
+ if(illustrated){
+  drawAtlas(0,horizon+3,.32);
+ }
+ if(urban&&!illustrated){
   for(let x=0,i=0;x<W;x+=13,i++){
    if(Math.abs(x-W/2)<14)continue;
    building(x,horizon+3,12+noise(i+2)*11,10+noise(i+21)*horizon*.62,index===3,i);
