@@ -312,10 +312,7 @@ function render(t){
  const spread=p=>3+roadWidth*p*.76;
  if(fullLandscape){
   const tw=landscape.naturalWidth/2,th=landscape.naturalHeight/2;
-  const zoom=1.025+Math.sin(distance*.23)*.015;
-  const dx=-(W*zoom-W)/2-steering*W*.003;
-  const dy=-(H*zoom-H)*.40;
-  ctx.drawImage(landscape,index%2*tw,Math.floor(index/2)*th,tw,th,dx,dy,W*zoom,H*zoom);
+  ctx.drawImage(landscape,index%2*tw,Math.floor(index/2)*th,tw,th,0,0,W,H);
  }else{
  rect(0,0,W,H,world.sky);
  const bands=[['#9cd5c8','#b8dfc5'],['#efb991','#f5c69c'],['#efce8c','#f2da9b'],['#a49bc1','#c0a6c3']][index];
