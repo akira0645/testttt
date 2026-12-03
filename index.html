@@ -86,8 +86,10 @@ const keys=new Set();
 const keyActions={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right'};
 const held=action=>[...keys].some(code=>keyActions[code]===action);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let index=0,driving=false,velocity=0,distance=0,steering=0,previous=0,sceneTime=0;
+let index=0,driving=false,velocity=0,distance=0,steering=0,turnRate=0,previous=0,sceneTime=0;
 let W=400,H=240,focusTag;
+let labelInset=25,previewDirty=true;
+atlas?.addEventListener('load',()=>{previewDirty=true});
 const colors={ink:'#262d30',white:'#fff0d6',wood:'#8d5941'};
 const guideSprites={
  '0:0':{colors:['#f5f2d2','#a9c5bd','#f2b54e','#48403b'],rows:[
@@ -135,7 +137,7 @@ function poly(points,color){
 }
 function noise(n){return ((Math.sin(n*127.1+31.7)*43758.5453)%1+1)%1}
 function sprite(x,y,s,draw){
- ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(s,s);draw();ctx.restore();
+ ctx.save();ctx.translate(x,y);ctx.scale(s,s);draw();ctx.restore();
 }
 function cloud(x,y,s){
  sprite(x,y,s,()=>{rect(0,4,37,6,'#fff0d0');rect(6,1,22,7,'#fff0d0');rect(13,-2,9,7,'#fff0d0');rect(4,9,28,2,'#e6cfbd')});
@@ -421,13 +423,13 @@ function render(t){
  }
  const vehicleScale=Math.min(1.65,W/162,H/138);
  const playerX=W/2+steering*roadWidth*.43;
- const playerY=H*.96+(velocity&&Math.floor(t*14)%2?1:0);
+ const playerY=H*.96+Math.sin(distance*1.8)*Math.min(velocity,.6);
  if(vehicleAtlas?.naturalWidth>0){
   const tile=vehicleAtlas.naturalWidth/2;
   const size=Math.round(Math.min(W*.31,H*[.32,.35,.29,.28][index]));
   rect(playerX-size*.32,playerY-size*.065,size*.64,size*.05,'#21192475');
   ctx.drawImage(vehicleAtlas,index%2*tile,Math.floor(index/2)*tile,tile,tile,
-   Math.round(playerX-size/2),Math.round(playerY-size),size,size);
+   playerX-size/2,playerY-size,size,size);
  }else{
   car(playerX,playerY,vehicleScale,index,['#b48550','#d88051','#b39d58','#e9d7be'][index]);
  }
@@ -451,8 +453,7 @@ function render(t){
   rect(x-12*scale,y-2*scale,24*scale,3*scale,'#352b2960');
   sprite(x,y,scale,()=>stopArt(n,t));
   if(tagged.get(n)!==item)return;
-  const edge=Math.min(W*.24,tag.offsetWidth/2*W/canvas.clientWidth+5)||W*.13;
-  tag.style.left=Math.max(edge,Math.min(W-edge,x))/W*100+'%';
+  tag.style.left=Math.max(labelInset,Math.min(W-labelInset,x))/W*100+'%';
   tag.style.top=Math.max(16,y-(height+4)*scale)/H*100+'%';
  });
 }
@@ -461,11 +462,18 @@ function resize(){
  guide.style.setProperty('--guide-bottom',(innerHeight-box.bottom+8)+'px');
  guide.style.setProperty('--guide-height',Math.max(0,box.height-16)+'px');
  const unit=Math.max(2.15,box.width/390,box.height/250);
- W=canvas.width=Math.max(1,Math.round(box.width/unit));
- H=canvas.height=Math.max(1,Math.round(box.height/unit));
+ W=Math.max(1,Math.round(box.width/unit));
+ H=Math.max(1,Math.round(box.height/unit));
+ const density=Math.min(1.5,globalThis.devicePixelRatio||1);
+ canvas.width=Math.max(1,Math.round(box.width*density));
+ canvas.height=Math.max(1,Math.round(box.height*density));
+ ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
  ctx.imageSmoothingEnabled=false;
+ labelInset=Math.min(W*.24,68*W/Math.max(1,box.width));
+ previewDirty=true;
 }
 function refresh(){
+ previewDirty=true;
  const w=worlds[index];
  byId('vehicle').textContent=w.name+'｜'+w.place;
  byId('description').textContent=w.copy;
@@ -478,10 +486,10 @@ function refresh(){
 }
 function change(delta){
  index=(index+delta+worlds.length)%worlds.length;
- distance=steering=velocity=sceneTime=0;refresh();
+ distance=steering=turnRate=velocity=sceneTime=0;refresh();
 }
 function drive(active){
- driving=active;keys.clear();velocity=0;refresh();
+ driving=active;keys.clear();velocity=turnRate=0;refresh();
  if(active)tagButtons.find(button=>!button.hidden)?.focus();
  else byId('choose').focus();
 }
@@ -518,7 +526,7 @@ addEventListener('keydown',event=>{
 addEventListener('keyup',event=>keys.delete(event.code||event.key));
 addEventListener('blur',()=>keys.clear());
 function tick(now){
- const dt=Math.min(.045,(now-(previous||now))/1000);
+ const dt=Math.min(.075,(now-(previous||now))/1000);
  previous=now;
  if(!guide.open){
   sceneTime+=dt;
@@ -529,12 +537,17 @@ function tick(now){
    else if(velocity<cruise)velocity=Math.min(cruise,velocity+dt*.35);
    else velocity=Math.max(cruise,velocity-dt*.24);
    const turn=Number(held('right'))-Number(held('left'));
-   steering=Math.max(-1,Math.min(1,steering+turn*dt*(velocity>.02?1.35:.42)));
+   const targetTurn=turn*(velocity>.02?1.35:.42);
+   turnRate+=(targetTurn-turnRate)*(1-Math.exp(-dt*19));
+   steering=Math.max(-1,Math.min(1,steering+turnRate*dt));
   }
   const forward=driving?velocity:reduced.matches?0:cruise;
   distance+=forward*dt*9;
  }
- render(reduced.matches?0:sceneTime);
+ if(driving||previewDirty||!atlas?.naturalWidth){
+  render(reduced.matches?0:sceneTime);
+  previewDirty=false;
+ }
  requestAnimationFrame(tick);
 }
 new ResizeObserver(resize).observe(canvas);
